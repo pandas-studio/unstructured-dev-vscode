@@ -10,3 +10,7 @@ services:
     command: /bin/bash
     tty: true
     stdin_open: true
+    # Memory limits to prevent OOM on hosts with limited RAM
+    mem_limit: ${MEM_LIMIT:-4g}
+    memswap_limit: ${MEMSWAP_LIMIT:-6g}
+    cpus: ${CPUS:-2}

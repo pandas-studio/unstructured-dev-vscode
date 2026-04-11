@@ -63,6 +63,7 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     python3.10 \
     python3.10-venv \
+    wget \
     libmagic1 \
     poppler-utils \
     tesseract-ocr \

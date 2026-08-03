@@ -2,10 +2,16 @@
 set -Eeuo pipefail
 
 backend="${1:-}"
+profile="${2:-${UNSTRUCTURED_PROFILE:-advanced}}"
 source_dir="${UNSTRUCTURED_SOURCE_DIR:-/workspace/unstructured}"
 
 if [[ "${backend}" != "cpu" && "${backend}" != "cuda" ]]; then
-  echo "Usage: unstructured-sync <cpu|cuda>" >&2
+  echo "Usage: unstructured-sync <cpu|cuda> [slim|basic|advanced]" >&2
+  exit 2
+fi
+
+if [[ "${profile}" != "slim" && "${profile}" != "basic" && "${profile}" != "advanced" ]]; then
+  echo "Unknown installation profile: ${profile}. Choose slim, basic, or advanced." >&2
   exit 2
 fi
 
@@ -17,23 +23,54 @@ fi
 cd "${source_dir}"
 architecture="$(uname -m)"
 
-sync_official_lock() {
-  env -u UV_NO_SYNC uv sync --locked --all-extras --all-groups
+case "${profile}" in
+  slim)
+    profile_arguments=(--locked --no-default-groups)
+    requires_torch=false
+    ;;
+  basic)
+    profile_arguments=(
+      --locked
+      --no-default-groups
+      --extra csv
+      --extra docx
+      --extra md
+      --extra pdf
+      --extra pptx
+      --extra xlsx
+      --group dev
+      --group lint
+      --group test
+    )
+    requires_torch=true
+    ;;
+  advanced)
+    profile_arguments=(--locked --all-extras --all-groups)
+    requires_torch=true
+    ;;
+esac
+
+sync_selected_profile() {
+  env -u UV_NO_SYNC uv sync "${profile_arguments[@]}"
 }
 
 if [[ "${backend}" == "cuda" ]]; then
+  if [[ "${profile}" == "slim" ]]; then
+    echo "The slim profile has no local ML dependencies; use the CPU backend." >&2
+    exit 2
+  fi
   if [[ "${architecture}" != "x86_64" ]]; then
     echo "CUDA 12.8 dependencies support x86_64 only; received ${architecture}." >&2
     exit 1
   fi
-  sync_official_lock
+  sync_selected_profile
   exit 0
 fi
 
 if [[ "${architecture}" == "aarch64" || "${architecture}" == "arm64" ]]; then
   # The upstream Linux ARM64 lock resolves PyTorch's native CPU wheels and has
   # no NVIDIA runtime dependencies.
-  sync_official_lock
+  sync_selected_profile
   exit 0
 fi
 
@@ -68,12 +105,15 @@ torch_version="${lock_details[0]}"
 torchvision_version="${lock_details[1]}"
 # openai-whisper declares triton as a mandatory dependency on Linux x86_64.
 # Omitting both packages is required for a genuinely CPU-only environment.
-skip_packages=(torch torchvision openai-whisper)
+skip_packages=(openai-whisper)
+if [[ "${requires_torch}" == "true" ]]; then
+  skip_packages+=(torch torchvision)
+fi
 for detail in "${lock_details[@]:2}"; do
   skip_packages+=("${detail#skip:}")
 done
 
-sync_arguments=(--locked --all-extras --all-groups)
+sync_arguments=("${profile_arguments[@]}")
 for package in "${skip_packages[@]}"; do
   sync_arguments+=(--no-install-package "${package}")
 done
@@ -82,8 +122,10 @@ done
 # distributions and openai-whisper, then add the exact CPU wheels. This leaves
 # pyproject.toml and uv.lock untouched while avoiding NVIDIA/CUDA/Triton.
 env -u UV_NO_SYNC uv sync "${sync_arguments[@]}"
-env -u UV_NO_SYNC uv pip install \
-  --python "${UV_PROJECT_ENVIRONMENT:-/opt/venv}/bin/python" \
-  --index "pytorch-cpu=https://download.pytorch.org/whl/cpu" \
-  "torch==${torch_version}+cpu" \
-  "torchvision==${torchvision_version}+cpu"
+if [[ "${requires_torch}" == "true" ]]; then
+  env -u UV_NO_SYNC uv pip install \
+    --python "${UV_PROJECT_ENVIRONMENT:-/opt/venv}/bin/python" \
+    --index "pytorch-cpu=https://download.pytorch.org/whl/cpu" \
+    "torch==${torch_version}+cpu" \
+    "torchvision==${torchvision_version}+cpu"
+fi

@@ -3,7 +3,7 @@ services:
     image: unstructured-dev:cuda12.8
     platform: linux/amd64
     build:
-      target: cuda
+      target: "cuda-${UNSTRUCTURED_PROFILE:-advanced}"
     gpus: all
     environment:
       NVIDIA_VISIBLE_DEVICES: all

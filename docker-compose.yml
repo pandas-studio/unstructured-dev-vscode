@@ -6,7 +6,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      target: cpu
+      target: "cpu-${UNSTRUCTURED_PROFILE:-advanced}"
       args:
         UNSTRUCTURED_REF: "${UNSTRUCTURED_REF:-0.25.0}"
         UNSTRUCTURED_SHA: "${UNSTRUCTURED_SHA-c38745b32f5302a38f61245214d77fafff59368f}"

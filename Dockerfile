@@ -4,7 +4,7 @@ ARG UBUNTU_VERSION=24.04
 ARG UV_VERSION=0.12.1
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
-FROM ubuntu:${UBUNTU_VERSION} AS base
+FROM ubuntu:${UBUNTU_VERSION} AS common
 
 ARG TARGETARCH
 ARG NB_UID=1000
@@ -29,7 +29,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     UNSTRUCTURED_SHA=${UNSTRUCTURED_SHA} \
     PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin
 
-# System build and document-processing dependencies
+# Common build and editor dependencies shared by every profile
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         bash \
@@ -38,29 +38,18 @@ RUN apt-get update && \
         ca-certificates \
         cmake \
         curl \
-        ffmpeg \
-        fontconfig \
-        fonts-ubuntu \
         git \
         libgl1 \
         libglib2.0-0t64 \
-        libheif1 \
         libmagic-dev \
-        libopenjp2-7 \
-        libreoffice \
         libxml2 \
         make \
         pkg-config \
-        poppler-utils \
         python3.12 \
         python3.12-dev \
         python3.12-venv \
-        tesseract-ocr \
-        tesseract-ocr-eng \
-        tesseract-ocr-kor \
         wget && \
-    rm -rf /var/lib/apt/lists/* && \
-    fc-cache -f
+    rm -rf /var/lib/apt/lists/*
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 
@@ -105,6 +94,33 @@ RUN git clone --depth 1 --branch "${UNSTRUCTURED_REF}" \
         exit 1; \
     fi
 
+WORKDIR /workspace/unstructured
+
+FROM common AS system-slim
+
+FROM common AS system-basic
+USER root
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        fontconfig \
+        fonts-ubuntu \
+        libheif1 \
+        libopenjp2-7 \
+        poppler-utils \
+        tesseract-ocr \
+        tesseract-ocr-eng \
+        tesseract-ocr-kor && \
+    rm -rf /var/lib/apt/lists/* && \
+    fc-cache -f
+USER notebook-user
+
+FROM system-basic AS system-advanced
+USER root
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ffmpeg libreoffice && \
+    rm -rf /var/lib/apt/lists/*
+USER notebook-user
+
 # A finite conversion creates LibreOffice's per-user profile. Calling only
 # `soffice --headless` stays resident on Ubuntu and would stall the build.
 RUN cp /etc/issue /tmp/libreoffice-init.txt && \
@@ -113,22 +129,56 @@ RUN cp /etc/issue /tmp/libreoffice-init.txt && \
     test -f /tmp/libreoffice-init.pdf && \
     rm /tmp/libreoffice-init.txt /tmp/libreoffice-init.pdf
 
-WORKDIR /workspace/unstructured
-
-FROM base AS cpu
-ENV UNSTRUCTURED_ACCELERATOR=cpu
+FROM system-slim AS cpu-slim
+ENV UNSTRUCTURED_ACCELERATOR=cpu \
+    UNSTRUCTURED_PROFILE=slim
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
-    unstructured-sync cpu && unstructured-smoke-test cpu
+    unstructured-sync cpu slim && unstructured-smoke-test cpu slim
 CMD ["sleep", "infinity"]
 
-FROM base AS cuda
+FROM system-basic AS cpu-basic
+ENV UNSTRUCTURED_ACCELERATOR=cpu \
+    UNSTRUCTURED_PROFILE=basic
+RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
+    unstructured-sync cpu basic && unstructured-smoke-test cpu basic
+CMD ["sleep", "infinity"]
+
+FROM system-advanced AS cpu-advanced
+ENV UNSTRUCTURED_ACCELERATOR=cpu \
+    UNSTRUCTURED_PROFILE=advanced
+RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
+    unstructured-sync cpu advanced && unstructured-smoke-test cpu advanced
+CMD ["sleep", "infinity"]
+
+FROM system-slim AS cuda-slim
+RUN echo "The slim profile supports the CPU backend only." >&2; exit 2
+
+FROM system-basic AS cuda-basic
 ARG TARGETARCH
 ENV UNSTRUCTURED_ACCELERATOR=cuda \
+    UNSTRUCTURED_PROFILE=basic \
     EXPECTED_CUDA_VERSION=12.8
 RUN if [ "${TARGETARCH}" != "amd64" ]; then \
         echo "CUDA 12.8 image supports linux/amd64 only; received ${TARGETARCH}." >&2; \
         exit 1; \
     fi
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
-    unstructured-sync cuda && unstructured-smoke-test cuda
+    unstructured-sync cuda basic && unstructured-smoke-test cuda basic
 CMD ["sleep", "infinity"]
+
+FROM system-advanced AS cuda-advanced
+ARG TARGETARCH
+ENV UNSTRUCTURED_ACCELERATOR=cuda \
+    UNSTRUCTURED_PROFILE=advanced \
+    EXPECTED_CUDA_VERSION=12.8
+RUN if [ "${TARGETARCH}" != "amd64" ]; then \
+        echo "CUDA 12.8 image supports linux/amd64 only; received ${TARGETARCH}." >&2; \
+        exit 1; \
+    fi
+RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
+    unstructured-sync cuda advanced && unstructured-smoke-test cuda advanced
+CMD ["sleep", "infinity"]
+
+# Preserve the original public build-target names for existing automation.
+FROM cpu-advanced AS cpu
+FROM cuda-advanced AS cuda

@@ -22,6 +22,11 @@ fi
 
 cd "${source_dir}"
 
+UNSTRUCTURED_PROFILE="${profile}" \
+  python3.12 -m unstructured_dev.model_selection >/dev/null
+command -v unstructured-model-benchmark >/dev/null
+unstructured-model-benchmark --list-models >/dev/null
+
 python3.12 - <<'PY'
 import sys
 
@@ -68,7 +73,17 @@ if profile in {"basic", "advanced"}:
         }
     )
 if profile == "advanced":
-    required.update({"unstructured-ingest", "unstructured-paddleocr"})
+    required.update(
+        {
+            "easyocr",
+            "ninja",
+            "python-bidi",
+            "unstructured-ingest",
+            "unstructured-paddleocr",
+        }
+    )
+    if platform.machine() not in {"aarch64", "arm64"}:
+        required.add("paddlepaddle")
     if not (backend == "cpu" and platform.machine() == "x86_64"):
         required.add("openai-whisper")
 
@@ -120,6 +135,15 @@ if [[ "${profile}" == "advanced" ]]; then
   command -v ffmpeg >/dev/null
   command -v libreoffice >/dev/null
   libreoffice --headless --version >/dev/null
+  python3.12 - <<'PY'
+from unstructured.partition.utils.constants import OCR_AGENT_MODULES_WHITELIST
+from unstructured.partition.utils.ocr_models.ocr_interface import OCRAgent
+from unstructured_dev.ocr_models.easyocr import OCRAgentEasyOCR, easyocr_languages
+
+assert issubclass(OCRAgentEasyOCR, OCRAgent)
+assert "unstructured_dev.ocr_models.easyocr" in OCR_AGENT_MODULES_WHITELIST
+assert easyocr_languages("kor+eng") == ["ko", "en"]
+PY
 fi
 
 if [[ -n "${UNSTRUCTURED_SHA:-}" ]]; then

@@ -11,6 +11,7 @@ ARG NB_UID=1000
 ARG NB_GID=1000
 ARG UNSTRUCTURED_REF=0.25.0
 ARG UNSTRUCTURED_SHA=c38745b32f5302a38f61245214d77fafff59368f
+ARG EASYOCR_VERSION=1.7.2
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -27,6 +28,11 @@ ENV DEBIAN_FRONTEND=noninteractive \
     UNSTRUCTURED_SOURCE_DIR=/workspace/unstructured \
     UNSTRUCTURED_REF=${UNSTRUCTURED_REF} \
     UNSTRUCTURED_SHA=${UNSTRUCTURED_SHA} \
+    EASYOCR_VERSION=${EASYOCR_VERSION} \
+    HF_HOME=/home/notebook-user/.cache/models/huggingface \
+    EASYOCR_MODULE_PATH=/home/notebook-user/.cache/models/easyocr \
+    OCR_AGENT_MODULES_WHITELIST=unstructured.partition.utils.ocr_models.tesseract_ocr,unstructured.partition.utils.ocr_models.paddle_ocr,unstructured.partition.utils.ocr_models.google_vision_ocr,unstructured_dev.ocr_models.easyocr \
+    PYTHONPATH=/opt/unstructured-dev/python \
     PATH=/opt/venv/bin:/usr/local/bin:/usr/bin:/bin
 
 # Common build and editor dependencies shared by every profile
@@ -71,6 +77,7 @@ RUN existing_group="$(getent group "${NB_GID}" | cut -d: -f1 || true)" && \
     chown -R notebook-user:notebook-user /home/notebook-user && \
     install -d -o notebook-user -g notebook-user \
         /home/notebook-user/.cache \
+        /home/notebook-user/.cache/models \
         /home/notebook-user/.cache/uv \
         /home/notebook-user/nltk_data \
         /opt/venv \
@@ -82,6 +89,9 @@ ENV HOME=/home/notebook-user \
 
 COPY --chmod=0755 scripts/install-environment.sh /usr/local/bin/unstructured-sync
 COPY --chmod=0755 scripts/smoke-test.sh /usr/local/bin/unstructured-smoke-test
+COPY --chmod=0755 scripts/model_quality_benchmark.py /usr/local/bin/unstructured-model-benchmark
+COPY python/ /opt/unstructured-dev/python/
+COPY benchmarks/model-quality/ /opt/unstructured-dev/benchmarks/model-quality/
 
 USER notebook-user
 WORKDIR /workspace

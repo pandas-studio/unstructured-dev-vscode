@@ -14,11 +14,15 @@ services:
     working_dir: /workspace/unstructured
     volumes:
       - unstructured-source:/workspace/unstructured
+      - unstructured-model-cache:/home/notebook-user/.cache/models
     ports:
       - "${UNSTRUCTURED_PORT:-8000}:8000"
     command: ["sleep", "infinity"]
     tty: true
     stdin_open: true
+    environment:
+      UNSTRUCTURED_OCR_MODEL: "${UNSTRUCTURED_OCR_MODEL:-auto}"
+      UNSTRUCTURED_LAYOUT_MODEL: "${UNSTRUCTURED_LAYOUT_MODEL:-auto}"
     # Memory limits to prevent OOM on hosts with limited RAM
     mem_limit: "${MEM_LIMIT:-4g}"
     memswap_limit: "${MEMSWAP_LIMIT:-6g}"
@@ -26,3 +30,4 @@ services:
 
 volumes:
   unstructured-source:
+  unstructured-model-cache:

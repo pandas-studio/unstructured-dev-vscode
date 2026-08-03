@@ -7,8 +7,9 @@ Docker 안에 [Unstructured](https://github.com/Unstructured-IO/unstructured) �
 - Ubuntu 24.04, Python 3.12, uv 0.12.1
 - Unstructured 0.25.0 (`c38745b32f5302a38f61245214d77fafff59368f`)
 - 공식 `uv.lock` 기반의 재현 가능한 프로필별 개발 환경
-- 프로필별 문서 도구: 영문·한글 Tesseract OCR과 Poppler(`basic` 이상), LibreOffice와 FFmpeg(`advanced`)
+- 프로필별 문서 도구: 영문·한글 Tesseract OCR과 Poppler(`basic` 이상), EasyOCR·LibreOffice·FFmpeg(`advanced`)
 - `/workspace/unstructured` 소스를 보존하는 Docker named volume
+- Hugging Face·EasyOCR weight를 재사용하는 별도 model-cache volume
 - CPU `linux/amd64`, `linux/arm64` 및 CUDA 12.8 `linux/amd64` 빌드
 
 ## 설치 프로필 선택
@@ -16,8 +17,8 @@ Docker 안에 [Unstructured](https://github.com/Unstructured-IO/unstructured) �
 | 프로필 | 주요 포함 범위 | 제외 범위 | backend | 권장 호스트 RAM |
 |---|---|---|---|---:|
 | `slim` | Core, TXT, HTML, XML, Email | PDF·Office·OCR·로컬 ML·ingest | CPU만 | 8GB |
-| `basic` | CSV, DOCX, Markdown, PDF/Image, PPTX, XLSX, OCR, test/dev/lint | Audio, cloud ingest 전체, PaddleOCR | CPU 또는 CUDA | 8GB 이상 |
-| `advanced` | 모든 extras와 dependency groups, Audio, ingest, Hugging Face, PaddleOCR | CPU amd64에서 Whisper만 제외 | CPU 또는 CUDA | 16GB 이상 |
+| `basic` | CSV, DOCX, Markdown, PDF/Image, PPTX, XLSX, Tesseract OCR, test/dev/lint | Audio, cloud ingest 전체, EasyOCR, PaddleOCR | CPU 또는 CUDA | 8GB 이상 |
+| `advanced` | 모든 extras와 dependency groups, Audio, ingest, Hugging Face, EasyOCR, PaddleOCR | CPU amd64에서 Whisper만 제외 | CPU 또는 CUDA | 16GB 이상 |
 
 기본값은 기존 동작과 호환되는 `advanced`입니다. 대부분의 문서 처리 개발에는 `basic`, 텍스트 중심 작업이나 디스크·메모리가 제한된 환경에는 `slim`을 권장합니다. `hi_res` PDF 처리는 `basic` 이상이 필요합니다.
 
@@ -49,6 +50,30 @@ docker compose exec unstructured-dev unstructured-smoke-test cpu
 ```
 
 프로필별 세부 패키지, 선택 기준과 복구 방법은 [설치 프로필 가이드](docs/installation-profiles.md)를 참고하세요.
+
+## OCR 및 Layout 모델 선택
+
+`basic` 이상에서는 설치 프로필과 별도로 실행 모델을 선택할 수 있습니다.
+
+```dotenv
+UNSTRUCTURED_OCR_MODEL=tesseract
+UNSTRUCTURED_LAYOUT_MODEL=yolox_tiny
+```
+
+- OCR: `tesseract`, `easyocr`(`advanced`), `paddle`(`advanced` Linux amd64만), `google`(외부 인증 필요)
+- Layout: `yolox`, `yolox_tiny`, `yolox_quantized`, `detectron2_onnx`, `detectron2_quantized`, `detectron2_mask_rcnn`
+- `auto`: `slim`은 모델 없음, `basic`/`advanced`는 Tesseract + YOLOX
+
+두 값을 일관되게 적용하는 Python wrapper와 CER/WER·IoU/F1 기반 모델별 품질 비교 방법은 [모델 선택 및 품질 비교 가이드](docs/model-selection-and-quality.md)를 참고하세요.
+
+```bash
+docker compose exec unstructured-dev \
+  unstructured-model-benchmark \
+  --ocr-agents tesseract \
+  --layout-models yolox,yolox_quantized \
+  --allow-downloads \
+  --runs 1
+```
 
 ## 운영체제별 선택
 
@@ -157,7 +182,7 @@ VS Code에서 `Dev Containers: Reopen in Container`를 실행한 뒤 다음 구�
 
 ## 소스와 volume 관리
 
-공식 소스는 이미지 빌드 중 `/workspace/unstructured`에 clone됩니다. 처음 실행할 때 Docker가 이를 `unstructured-source` named volume에 복사하며, 이후 컨테이너를 삭제하거나 CPU/CUDA 이미지를 전환해도 변경 사항을 보존합니다. 호스트 저장소와 자동 동기화되는 bind mount가 아닙니다.
+공식 소스는 이미지 빌드 중 `/workspace/unstructured`에 clone됩니다. 처음 실행할 때 Docker가 이를 `unstructured-source` named volume에 복사하며, 이후 컨테이너를 삭제하거나 CPU/CUDA 이미지를 전환해도 변경 사항을 보존합니다. 모델 weight는 별도 `unstructured-model-cache` volume에 보존됩니다. 둘 다 호스트 저장소와 자동 동기화되는 bind mount가 아닙니다.
 
 ```bash
 # 컨테이너만 중지·삭제: 소스 보존
@@ -167,7 +192,7 @@ docker compose down
 docker volume ls --filter name=unstructured-dev
 ```
 
-`down -v`는 `/workspace/unstructured`의 커밋되지 않은 작업과 volume 안의 로컬 커밋을 모두 삭제합니다. 초기화 전에 변경 사항을 별도 Git remote로 push하거나 patch를 호스트에 저장하세요.
+`down -v`는 `/workspace/unstructured`의 커밋되지 않은 작업과 volume 안의 로컬 커밋 및 다운로드한 모델 cache를 모두 삭제합니다. 초기화 전에 변경 사항을 별도 Git remote로 push하거나 patch를 호스트에 저장하세요.
 
 ```bash
 docker compose exec -T unstructured-dev git diff > unstructured-work.patch

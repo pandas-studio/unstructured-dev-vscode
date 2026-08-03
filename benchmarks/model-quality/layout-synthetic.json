@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "name": "synthetic_quarterly_report",
+  "width": 1200,
+  "height": 1500,
+  "blocks": [
+    {
+      "id": "document_title",
+      "kind": "text",
+      "type": "Title",
+      "bbox": [60, 50, 830, 125],
+      "font_size": 58,
+      "bold": true,
+      "lines": ["Quarterly Operations Report"]
+    },
+    {
+      "id": "summary",
+      "kind": "text",
+      "type": "Text",
+      "bbox": [70, 210, 890, 390],
+      "font_size": 31,
+      "bold": false,
+      "lines": [
+        "The operations team completed the migration on schedule.",
+        "Service availability remained above the quarterly target.",
+        "Customer response time improved across all regions.",
+        "The following table summarizes the measured results."
+      ]
+    },
+    {
+      "id": "results_header",
+      "kind": "text",
+      "type": "Section-header",
+      "bbox": [70, 500, 390, 555],
+      "font_size": 38,
+      "bold": true,
+      "lines": ["Measured Results"]
+    },
+    {
+      "id": "results_table",
+      "kind": "table",
+      "type": "Table",
+      "bbox": [70, 620, 1130, 1050],
+      "font_size": 28,
+      "bold": false,
+      "rows": [
+        ["Metric", "Target", "Actual"],
+        ["Availability", "99.5%", "99.9%"],
+        ["Response time", "240 ms", "185 ms"],
+        ["Resolved cases", "1,200", "1,348"]
+      ]
+    },
+    {
+      "id": "table_caption",
+      "kind": "text",
+      "type": "Caption",
+      "bbox": [70, 1080, 610, 1120],
+      "font_size": 25,
+      "bold": false,
+      "lines": ["Table 1. Quarterly service-level measurements."]
+    },
+    {
+      "id": "page_footer",
+      "kind": "text",
+      "type": "Page-footer",
+      "bbox": [70, 1410, 480, 1445],
+      "font_size": 22,
+      "bold": false,
+      "lines": ["Internal benchmark document  |  Page 1"]
+    }
+  ]
+}

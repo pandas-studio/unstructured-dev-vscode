@@ -9,7 +9,7 @@
 | TXT, HTML, XML, Email 중심 처리 | `slim` + CPU |
 | 일반 PDF와 Office 문서, OCR, 테스트·lint | `basic` + CPU |
 | PDF `hi_res`를 NVIDIA GPU로 실행 | `basic` + CUDA |
-| Audio, ingest connector, Hugging Face, PaddleOCR 또는 전체 upstream 개발 | `advanced` + CPU/CUDA |
+| Audio, ingest connector, Hugging Face, EasyOCR/PaddleOCR 또는 전체 upstream 개발 | `advanced` + CPU/CUDA |
 
 ## 프로필별 설치 범위
 
@@ -29,18 +29,20 @@
 - groups: `dev`, `lint`, `test`
 - Poppler, 영문·한글 Tesseract OCR, 이미지 처리 시스템 라이브러리 포함
 - CPU와 CUDA 12.8 지원
-- Audio, 전체 ingest connector, PaddleOCR와 release group은 제외
+- Audio, 전체 ingest connector, EasyOCR, PaddleOCR와 release group은 제외
 
 일반적인 문서 파티셔닝과 upstream 코드 수정·테스트에 권장합니다. PDF `strategy="fast"`는 8GB 호스트에서도 사용할 수 있지만, `hi_res`와 대형 문서는 더 많은 RAM이 필요합니다.
 
 ### advanced
 
 - `uv sync --locked --all-extras --all-groups`
-- 모든 문서 형식, Audio, Hugging Face, PaddleOCR, ingest connector와 release 도구 포함
+- 모든 문서 형식, Audio, Hugging Face, EasyOCR 1.7.2, PaddleOCR, ingest connector와 release 도구 포함
 - `basic` 시스템 패키지에 LibreOffice와 FFmpeg 추가
 - CPU와 CUDA 12.8 지원
 
 Linux x86_64 CPU에서는 NVIDIA/CUDA/Triton을 완전히 제외하기 위해 Triton을 필수로 선언하는 `openai-whisper`도 제외합니다. 이 환경에서 Audio partition이 필요하면 CUDA `advanced`를 선택합니다.
+
+설치 후 OCR/Layout runtime 모델은 별도로 선택할 수 있습니다. 지원 조합과 품질 비교는 [OCR 및 Layout 모델 선택·품질 비교](model-selection-and-quality.md)를 참고하세요.
 
 ## 설치 명령
 
@@ -84,7 +86,7 @@ Smoke test는 프로필별로 다음 항목을 검사합니다.
 
 - 모든 프로필: Python 3.12, core text partition, 패키지 호환성, source tree 무결성
 - `basic`: PDF fast partition, PDF/OCR 명령, 일반 문서 형식 패키지
-- `advanced`: `basic` 검사와 ingest/PaddleOCR, LibreOffice, FFmpeg
+- `advanced`: `basic` 검사와 EasyOCR, ingest/PaddleOCR, LibreOffice, FFmpeg
 - CPU: CUDA/Triton/NVIDIA 패키지가 없고 필요한 경우 CPU PyTorch wheel인지 확인
 - CUDA: PyTorch wheel의 CUDA 버전이 12.8인지 확인
 

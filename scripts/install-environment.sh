@@ -22,6 +22,7 @@ fi
 
 cd "${source_dir}"
 architecture="$(uname -m)"
+easyocr_version="${EASYOCR_VERSION:-1.7.2}"
 
 case "${profile}" in
   slim)
@@ -54,6 +55,16 @@ sync_selected_profile() {
   env -u UV_NO_SYNC uv sync "${profile_arguments[@]}"
 }
 
+install_profile_extensions() {
+  if [[ "${profile}" == "advanced" ]]; then
+    # EasyOCR is not part of the pinned upstream project. Keep this container
+    # extension exact and install it only after the selected Torch backend.
+    env -u UV_NO_SYNC uv pip install \
+      --python "${UV_PROJECT_ENVIRONMENT:-/opt/venv}/bin/python" \
+      "easyocr==${easyocr_version}"
+  fi
+}
+
 if [[ "${backend}" == "cuda" ]]; then
   if [[ "${profile}" == "slim" ]]; then
     echo "The slim profile has no local ML dependencies; use the CPU backend." >&2
@@ -64,6 +75,7 @@ if [[ "${backend}" == "cuda" ]]; then
     exit 1
   fi
   sync_selected_profile
+  install_profile_extensions
   exit 0
 fi
 
@@ -71,6 +83,7 @@ if [[ "${architecture}" == "aarch64" || "${architecture}" == "arm64" ]]; then
   # The upstream Linux ARM64 lock resolves PyTorch's native CPU wheels and has
   # no NVIDIA runtime dependencies.
   sync_selected_profile
+  install_profile_extensions
   exit 0
 fi
 
@@ -129,3 +142,4 @@ if [[ "${requires_torch}" == "true" ]]; then
     "torch==${torch_version}+cpu" \
     "torchvision==${torchvision_version}+cpu"
 fi
+install_profile_extensions

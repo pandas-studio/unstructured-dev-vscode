@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import os
 import platform
@@ -20,7 +21,7 @@ OCR_MODELS = {
     ),
 }
 
-LAYOUT_MODELS = (
+BUILTIN_LAYOUT_MODELS = (
     "yolox",
     "yolox_tiny",
     "yolox_quantized",
@@ -29,7 +30,19 @@ LAYOUT_MODELS = (
     "detectron2_mask_rcnn",
 )
 
+CUSTOM_LAYOUT_REGISTRARS = {
+    "doclayout_yolo": (
+        "unstructured_dev.layout_models.doclayout_yolo",
+        "register_doclayout_yolo",
+    ),
+}
+
+AGPL_LAYOUT_MODELS = tuple(CUSTOM_LAYOUT_REGISTRARS)
+LAYOUT_MODELS = (*BUILTIN_LAYOUT_MODELS, *CUSTOM_LAYOUT_REGISTRARS)
+
 PROFILES = ("slim", "basic", "advanced")
+TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
+FALSE_VALUES = frozenset({"", "0", "false", "no", "off"})
 
 
 @dataclass(frozen=True)
@@ -38,6 +51,18 @@ class ModelSelection:
     ocr_model: str | None
     ocr_agent: str | None
     layout_model: str | None
+
+
+def agpl_models_enabled(environment: Mapping[str, str] | None = None) -> bool:
+    """Return whether the caller explicitly accepted AGPL model installation."""
+
+    env = os.environ if environment is None else environment
+    value = env.get("UNSTRUCTURED_ENABLE_AGPL_MODELS", "false").strip().lower()
+    if value in TRUE_VALUES:
+        return True
+    if value in FALSE_VALUES:
+        return False
+    raise ValueError("UNSTRUCTURED_ENABLE_AGPL_MODELS must be true or false.")
 
 
 def _selected_value(
@@ -94,6 +119,13 @@ def select_models(
         raise ValueError("PaddleOCR requires the advanced profile.")
     if selected_ocr == "easyocr" and selected_profile != "advanced":
         raise ValueError("EasyOCR requires the advanced profile.")
+    if selected_layout in CUSTOM_LAYOUT_REGISTRARS and selected_profile != "advanced":
+        raise ValueError("DocLayout-YOLO requires the advanced profile.")
+    if selected_layout in AGPL_LAYOUT_MODELS and not agpl_models_enabled(env):
+        raise ValueError(
+            "DocLayout-YOLO is an AGPL model and is disabled by default. "
+            "Rebuild with UNSTRUCTURED_ENABLE_AGPL_MODELS=true to opt in."
+        )
     selected_machine = (machine or platform.machine()).lower()
     selected_system = (system or platform.system()).lower()
     if (
@@ -121,6 +153,9 @@ def configure_upstream_environment(selection: ModelSelection) -> None:
     else:
         os.environ.pop("OCR_AGENT", None)
     if selection.layout_model:
+        if registrar := CUSTOM_LAYOUT_REGISTRARS.get(selection.layout_model):
+            module_name, function_name = registrar
+            getattr(importlib.import_module(module_name), function_name)()
         os.environ["UNSTRUCTURED_DEFAULT_MODEL_NAME"] = selection.layout_model
     else:
         os.environ.pop("UNSTRUCTURED_DEFAULT_MODEL_NAME", None)
@@ -181,6 +216,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 {
                     "ocr_models": list(OCR_MODELS),
                     "layout_models": list(LAYOUT_MODELS),
+                    "agpl_opt_in_layout_models": list(AGPL_LAYOUT_MODELS),
+                    "agpl_models_enabled": agpl_models_enabled(),
                     "profiles": list(PROFILES),
                 },
                 indent=2,

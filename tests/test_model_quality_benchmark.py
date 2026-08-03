@@ -10,10 +10,25 @@ from scripts import model_quality_benchmark as benchmark
 
 
 class ModelQualityBenchmarkTests(unittest.TestCase):
-    def test_all_models_includes_easyocr_for_advanced(self) -> None:
+    def test_all_models_excludes_agpl_model_by_default(self) -> None:
         args = benchmark.build_parser().parse_args(["--all-models"])
-        ocr_agents, _layout_models = benchmark._requested_models(args, "advanced")
+        with patch.dict("os.environ", {}, clear=True):
+            ocr_agents, layout_models = benchmark._requested_models(args, "advanced")
         self.assertIn("easyocr", ocr_agents)
+        self.assertNotIn("doclayout_yolo", layout_models)
+
+    def test_all_models_includes_agpl_model_after_opt_in(self) -> None:
+        args = benchmark.build_parser().parse_args(["--all-models"])
+        with patch.dict(
+            "os.environ", {"UNSTRUCTURED_ENABLE_AGPL_MODELS": "true"}, clear=True
+        ):
+            _ocr_agents, layout_models = benchmark._requested_models(args, "advanced")
+        self.assertIn("doclayout_yolo", layout_models)
+
+    def test_all_models_excludes_advanced_layout_models_for_basic(self) -> None:
+        args = benchmark.build_parser().parse_args(["--all-models"])
+        _ocr_agents, layout_models = benchmark._requested_models(args, "basic")
+        self.assertNotIn("doclayout_yolo", layout_models)
 
     def test_quality_gate_fails_below_configured_accuracy(self) -> None:
         result = {

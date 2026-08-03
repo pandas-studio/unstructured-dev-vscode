@@ -10,6 +10,7 @@ services:
       args:
         UNSTRUCTURED_REF: "${UNSTRUCTURED_REF:-0.25.0}"
         UNSTRUCTURED_SHA: "${UNSTRUCTURED_SHA-c38745b32f5302a38f61245214d77fafff59368f}"
+        UNSTRUCTURED_ENABLE_AGPL_MODELS: "${UNSTRUCTURED_ENABLE_AGPL_MODELS:-false}"
     init: true
     working_dir: /workspace/unstructured
     volumes:
@@ -23,6 +24,7 @@ services:
     environment:
       UNSTRUCTURED_OCR_MODEL: "${UNSTRUCTURED_OCR_MODEL:-auto}"
       UNSTRUCTURED_LAYOUT_MODEL: "${UNSTRUCTURED_LAYOUT_MODEL:-auto}"
+      UNSTRUCTURED_ENABLE_AGPL_MODELS: "${UNSTRUCTURED_ENABLE_AGPL_MODELS:-false}"
     # Memory limits to prevent OOM on hosts with limited RAM
     mem_limit: "${MEM_LIMIT:-4g}"
     memswap_limit: "${MEMSWAP_LIMIT:-6g}"

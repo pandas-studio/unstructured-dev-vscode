@@ -4,6 +4,20 @@ set -Eeuo pipefail
 backend="${1:-${UNSTRUCTURED_ACCELERATOR:-}}"
 profile="${2:-${UNSTRUCTURED_PROFILE:-advanced}}"
 source_dir="${UNSTRUCTURED_SOURCE_DIR:-/workspace/unstructured}"
+enable_agpl_models="${UNSTRUCTURED_ENABLE_AGPL_MODELS:-false}"
+
+case "${enable_agpl_models,,}" in
+  1 | true | yes | on)
+    agpl_models_enabled=true
+    ;;
+  0 | false | no | off | "")
+    agpl_models_enabled=false
+    ;;
+  *)
+    echo "UNSTRUCTURED_ENABLE_AGPL_MODELS must be true or false." >&2
+    exit 2
+    ;;
+esac
 
 if [[ "${backend}" != "cpu" && "${backend}" != "cuda" ]]; then
   echo "Usage: unstructured-smoke-test <cpu|cuda> [slim|basic|advanced]" >&2
@@ -39,7 +53,7 @@ PY
 
 uv pip check
 
-PROFILE="${profile}" BACKEND="${backend}" \
+PROFILE="${profile}" BACKEND="${backend}" AGPL_MODELS_ENABLED="${agpl_models_enabled}" \
   EXPECTED_CUDA_VERSION="${EXPECTED_CUDA_VERSION:-12.8}" python3.12 - <<'PY'
 import importlib.metadata
 import os
@@ -48,6 +62,7 @@ import re
 
 profile = os.environ["PROFILE"]
 backend = os.environ["BACKEND"]
+agpl_models_enabled = os.environ["AGPL_MODELS_ENABLED"] == "true"
 installed = {
     re.sub(r"[-_.]+", "-", distribution.metadata["Name"].lower())
     for distribution in importlib.metadata.distributions()
@@ -86,9 +101,13 @@ if profile == "advanced":
         required.add("paddlepaddle")
     if not (backend == "cpu" and platform.machine() == "x86_64"):
         required.add("openai-whisper")
+    if agpl_models_enabled:
+        required.update({"doclayout-yolo", "seaborn", "thop"})
 
 missing = sorted(required - installed)
 assert not missing, missing
+if not agpl_models_enabled:
+    assert "doclayout-yolo" not in installed, "AGPL package installed without opt-in"
 
 if backend == "cpu":
     assert not nvidia_packages, nvidia_packages
@@ -143,6 +162,21 @@ from unstructured_dev.ocr_models.easyocr import OCRAgentEasyOCR, easyocr_languag
 assert issubclass(OCRAgentEasyOCR, OCRAgent)
 assert "unstructured_dev.ocr_models.easyocr" in OCR_AGENT_MODULES_WHITELIST
 assert easyocr_languages("kor+eng") == ["ko", "en"]
+PY
+fi
+
+if [[ "${profile}" == "advanced" && "${agpl_models_enabled}" == "true" ]]; then
+  python3.12 - <<'PY'
+from unstructured_inference.models import base
+from unstructured_dev.layout_models.doclayout_yolo import (
+    MODEL_NAME,
+    UnstructuredDocLayoutYoloModel,
+    register_doclayout_yolo,
+)
+
+register_doclayout_yolo()
+assert base.model_class_map[MODEL_NAME] is UnstructuredDocLayoutYoloModel
+assert base.model_config_map[MODEL_NAME]["revision"]
 PY
 fi
 

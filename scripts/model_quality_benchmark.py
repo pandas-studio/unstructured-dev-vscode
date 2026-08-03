@@ -21,9 +21,12 @@ if REPOSITORY_PYTHON.is_dir():
     sys.path.insert(0, str(REPOSITORY_PYTHON))
 
 from unstructured_dev.model_selection import (  # noqa: E402
+    BUILTIN_LAYOUT_MODELS,
     LAYOUT_MODELS,
     OCR_MODELS,
     PROFILES,
+    agpl_models_enabled,
+    configure_upstream_environment,
     select_models,
 )
 from unstructured_dev.quality_metrics import evaluate_layout, evaluate_ocr  # noqa: E402
@@ -427,7 +430,12 @@ def _requested_models(args: argparse.Namespace, profile: str):
             ocr_agents.extend(["easyocr", "paddle"])
         if args.include_external_services:
             ocr_agents.append("google")
-        layout_models = [] if profile == "slim" else list(LAYOUT_MODELS)
+        if profile == "slim":
+            layout_models = []
+        elif profile == "advanced" and agpl_models_enabled():
+            layout_models = list(LAYOUT_MODELS)
+        else:
+            layout_models = list(BUILTIN_LAYOUT_MODELS)
     else:
         ocr_agents = _csv_values(args.ocr_agents)
         layout_models = _csv_values(args.layout_models)
@@ -547,7 +555,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     for model_name in layout_models:
         try:
-            select_models(profile=profile, ocr_model="none", layout_model=model_name)
+            selection = select_models(
+                profile=profile, ocr_model="none", layout_model=model_name
+            )
+            configure_upstream_environment(selection)
             report["layout"].append(
                 benchmark_layout_model(
                     model_name,

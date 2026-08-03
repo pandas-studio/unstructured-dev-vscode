@@ -15,15 +15,16 @@ EasyOCR 설치, import, `OCRAgent` adapter와 model weight 다운로드는 통�
 
 ## Layout detection
 
-동일한 6-block 합성 fixture, confidence 0.25, IoU 0.5, warm model cache에서 각 모델을 3회 실행했습니다. F1은 strict same-class matching 기준입니다.
+동일한 6-block 합성 fixture, confidence 0.25, IoU 0.5와 persistent model cache에서 7개 모델을 한 프로세스로 각각 3회 실행했습니다. F1은 strict same-class matching 기준입니다. DocLayout-YOLO는 현재 기본 설치에서 제외된 AGPL opt-in 모델입니다. checkpoint는 40.7MB이며 별도 최초 실행에서 download와 model load를 포함한 setup은 5.836초였습니다.
 
 | Model | F1 | Precision | Recall | Mean matched IoU | Median inference |
 |---|---:|---:|---:|---:|---:|
-| `yolox` | 66.7% | 66.7% | 66.7% | 81.1% | 0.827s |
-| `yolox_quantized` | 66.7% | 66.7% | 66.7% | 79.0% | 0.504s |
-| `detectron2_onnx` | 20.0% | 25.0% | 16.7% | 75.6% | 0.897s |
-| `yolox_tiny` | 13.3% | 11.1% | 16.7% | 65.4% | 0.101s |
-| `detectron2_quantized` | 0.0% | 0.0% | 0.0% | 0.0% | 0.387s |
-| `detectron2_mask_rcnn` | 0.0% | 0.0% | 0.0% | 0.0% | 2.053s |
+| `yolox` | 66.7% | 66.7% | 66.7% | 81.1% | 0.847s |
+| `yolox_quantized` | 66.7% | 66.7% | 66.7% | 79.0% | 0.563s |
+| `doclayout_yolo` | 66.7% | 66.7% | 66.7% | 88.5% | 1.862s |
+| `detectron2_onnx` | 20.0% | 25.0% | 16.7% | 75.6% | 0.925s |
+| `yolox_tiny` | 13.3% | 11.1% | 16.7% | 65.4% | 0.102s |
+| `detectron2_quantized` | 0.0% | 0.0% | 0.0% | 0.0% | 0.384s |
+| `detectron2_mask_rcnn` | 0.0% | 0.0% | 0.0% | 0.0% | 2.253s |
 
-YOLOX와 quantized YOLOX는 이 fixture에서 동일한 4/6 class를 맞혔습니다. Tiny는 가장 빨랐지만 class 정확도가 크게 낮았습니다. Detectron 계열의 낮은 점수는 표를 Figure로 분류하는 등 fixture 정답과 semantic class가 달랐기 때문이며 실제 문서 전체 품질을 뜻하지 않습니다.
+DocLayout-YOLO, YOLOX와 quantized YOLOX는 이 fixture에서 동일한 4/6 class를 맞혔습니다. DocLayout-YOLO의 matched box IoU는 가장 높았지만 YOLOX보다 약 2.2배 느렸습니다. Tiny는 가장 빨랐지만 class 정확도가 크게 낮았습니다. Detectron 계열의 낮은 점수는 표를 Figure로 분류하는 등 fixture 정답과 semantic class가 달랐기 때문이며 실제 문서 전체 품질을 뜻하지 않습니다.

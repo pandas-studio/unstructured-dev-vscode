@@ -11,6 +11,8 @@ import numpy as np
 from unstructured.documents.elements import ElementType
 from unstructured.partition.utils.ocr_models.ocr_interface import OCRAgent
 
+from unstructured_dev.sources import AdditionalSource
+
 if TYPE_CHECKING:
     from PIL import Image as PILImage
     from unstructured_inference.inference.elements import TextRegions
@@ -109,7 +111,7 @@ class OCRAgentEasyOCR(OCRAgent):
                     max(x_values),
                     max(y_values),
                     text=cleaned_text,
-                    source="ocr_easyocr",
+                    source=AdditionalSource.OCR_EASYOCR,
                 )
             )
         return TextRegions.from_list(regions)

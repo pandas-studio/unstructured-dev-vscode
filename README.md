@@ -8,6 +8,7 @@ Docker 안에 [Unstructured](https://github.com/Unstructured-IO/unstructured) �
 - Unstructured 0.25.0 (`c38745b32f5302a38f61245214d77fafff59368f`)
 - 공식 `uv.lock` 기반의 재현 가능한 프로필별 개발 환경
 - 프로필별 문서 도구: 영문·한글 Tesseract OCR과 Poppler(`basic` 이상), EasyOCR·LibreOffice·FFmpeg(`advanced`)
+- AGPL 모델은 기본 이미지에서 제외되며 명시적 opt-in 시에만 DocLayout-YOLO 설치
 - `/workspace/unstructured` 소스를 보존하는 Docker named volume
 - Hugging Face·EasyOCR weight를 재사용하는 별도 model-cache volume
 - CPU `linux/amd64`, `linux/arm64` 및 CUDA 12.8 `linux/amd64` 빌드
@@ -17,8 +18,8 @@ Docker 안에 [Unstructured](https://github.com/Unstructured-IO/unstructured) �
 | 프로필 | 주요 포함 범위 | 제외 범위 | backend | 권장 호스트 RAM |
 |---|---|---|---|---:|
 | `slim` | Core, TXT, HTML, XML, Email | PDF·Office·OCR·로컬 ML·ingest | CPU만 | 8GB |
-| `basic` | CSV, DOCX, Markdown, PDF/Image, PPTX, XLSX, Tesseract OCR, test/dev/lint | Audio, cloud ingest 전체, EasyOCR, PaddleOCR | CPU 또는 CUDA | 8GB 이상 |
-| `advanced` | 모든 extras와 dependency groups, Audio, ingest, Hugging Face, EasyOCR, PaddleOCR | CPU amd64에서 Whisper만 제외 | CPU 또는 CUDA | 16GB 이상 |
+| `basic` | CSV, DOCX, Markdown, PDF/Image, PPTX, XLSX, Tesseract OCR, test/dev/lint | Audio, cloud ingest 전체, EasyOCR, PaddleOCR, DocLayout-YOLO | CPU 또는 CUDA | 8GB 이상 |
+| `advanced` | 모든 extras와 dependency groups, Audio, ingest, Hugging Face, EasyOCR, PaddleOCR | DocLayout-YOLO는 AGPL opt-in, CPU amd64에서 Whisper 제외 | CPU 또는 CUDA | 16GB 이상 |
 
 기본값은 기존 동작과 호환되는 `advanced`입니다. 대부분의 문서 처리 개발에는 `basic`, 텍스트 중심 작업이나 디스크·메모리가 제한된 환경에는 `slim`을 권장합니다. `hi_res` PDF 처리는 `basic` 이상이 필요합니다.
 
@@ -61,8 +62,18 @@ UNSTRUCTURED_LAYOUT_MODEL=yolox_tiny
 ```
 
 - OCR: `tesseract`, `easyocr`(`advanced`), `paddle`(`advanced` Linux amd64만), `google`(외부 인증 필요)
-- Layout: `yolox`, `yolox_tiny`, `yolox_quantized`, `detectron2_onnx`, `detectron2_quantized`, `detectron2_mask_rcnn`
+- Layout: 내장 `yolox`, `yolox_tiny`, `yolox_quantized`, `detectron2_onnx`, `detectron2_quantized`, `detectron2_mask_rcnn`; AGPL opt-in `doclayout_yolo`
 - `auto`: `slim`은 모델 없음, `basic`/`advanced`는 Tesseract + YOLOX
+
+DocLayout-YOLO는 `advanced`에도 기본 설치되지 않습니다. AGPL-3.0 의무를 검토하고 동의한 경우에만 이미지를 다시 빌드합니다.
+
+```bash
+UNSTRUCTURED_PROFILE=advanced \
+UNSTRUCTURED_ENABLE_AGPL_MODELS=true \
+docker compose up -d --build
+```
+
+이후 `.env`에서 `UNSTRUCTURED_LAYOUT_MODEL=doclayout_yolo`를 선택할 수 있습니다. opt-in을 제거해 다시 빌드하면 스모크 테스트가 이미지에 `doclayout-yolo` 패키지가 없음을 확인합니다.
 
 두 값을 일관되게 적용하는 Python wrapper와 CER/WER·IoU/F1 기반 모델별 품질 비교 방법은 [모델 선택 및 품질 비교 가이드](docs/model-selection-and-quality.md)를 참고하세요.
 

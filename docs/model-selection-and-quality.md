@@ -10,6 +10,7 @@
 | `UNSTRUCTURED_OCR_MODEL` | `easyocr` | `advanced` CPU/CUDA |
 | `UNSTRUCTURED_OCR_MODEL` | `paddle` | `advanced` Linux amd64 |
 | `UNSTRUCTURED_LAYOUT_MODEL` | `auto`, `none`, `yolox`, `yolox_tiny`, `yolox_quantized`, `detectron2_onnx`, `detectron2_quantized`, `detectron2_mask_rcnn` | `basic`, `advanced` |
+| `UNSTRUCTURED_LAYOUT_MODEL` | `doclayout_yolo` | `advanced` CPU/CUDA + AGPL opt-in |
 
 `auto`는 `slim`에서 `none`, 나머지 프로필에서 Tesseract와 YOLOX로 해석됩니다. `slim`은 PDF/Image, OCR 및 local inference 패키지를 설치하지 않으므로 모델을 직접 지정할 수 없습니다.
 
@@ -62,6 +63,37 @@ UNSTRUCTURED_PROFILE=advanced
 UNSTRUCTURED_OCR_MODEL=easyocr
 ```
 
+DocLayout-YOLO는 `advanced` 기본 이미지에서도 제외됩니다. AGPL 의무를 검토한 뒤 다음처럼 명시적으로 opt-in하여 다시 빌드해야 합니다.
+
+```bash
+UNSTRUCTURED_PROFILE=advanced \
+UNSTRUCTURED_ENABLE_AGPL_MODELS=true \
+docker compose up -d --build
+```
+
+그 후 호출별로 선택할 수 있습니다. 제공 wrapper가 custom model을 process registry에 등록한 뒤 upstream hi-res 경로를 호출합니다.
+
+```python
+elements = partition_pdf(
+    filename="sample.pdf",
+    strategy="hi_res",
+    profile="advanced",
+    ocr_model="tesseract",
+    layout_model="doclayout_yolo",
+    languages=["kor", "eng"],
+)
+```
+
+[`doclayout-yolo==0.0.4`](https://pypi.org/project/doclayout-yolo/) 코드와 wheel의 LICENSE는 AGPL v3입니다. 고정한 [DocStructBench checkpoint revision `8c3299a`](https://huggingface.co/juliozhao/DocLayout-YOLO-DocStructBench/tree/8c3299a30b8ff29a1503c4431b035b93220f7b11)는 모델 카드 메타데이터에 Apache-2.0으로 표시되지만 별도 LICENSE 파일은 없습니다. 체크포인트 표기는 추론 코드의 AGPL 의무를 제거하지 않습니다. 외부 이미지 배포나 네트워크 서비스 적용 전 조직의 라이선스 정책과 Corresponding Source 제공 범위를 확인하세요.
+
+## CUDA와 고해상도 모델
+
+동일한 1024 checkpoint를 CPU 대신 CUDA에서 실행해도 원칙적으로 모델 품질은 같고 추론 속도만 크게 개선됩니다. 작은 글자나 촘촘한 표의 탐지를 개선하려면 더 큰 GPU 자체보다 학습 checkpoint, 입력 해상도와 실제 문서 domain이 중요합니다.
+
+[공식 계정의 1280 입력용 DocStructBench checkpoint](https://huggingface.co/juliozhao/DocLayout-YOLO-DocStructBench-imgsz1280-2501)는 파일 크기가 약 39.8MB로 현재 1024 checkpoint 약 40.7MB보다 큰 모델이 아닙니다. 또한 모델 카드에 공개 품질 수치가 없고 checkpoint 자체도 AGPL-3.0으로 표시됩니다. 따라서 이를 기본값으로 올리지 않으며, 대표 문서 annotation으로 1024와 1280을 같은 confidence/IoU에서 비교한 뒤 선택해야 합니다. 1280 입력은 1024 대비 픽셀 수가 1.56배라 추론 시간과 VRAM 사용도 증가합니다.
+
+[공식 downstream 결과](https://github.com/opendatalab/DocLayout-YOLO#model-zoo)에서는 DocSynth300K pretraining이 D4LA mAP를 69.8에서 70.3, DocLayNet mAP를 77.7에서 79.7로 높였습니다. 이는 CUDA 사용 효과가 아니라 domain에 맞는 pretraining/fine-tuning 효과입니다. D4LA와 DocLayNet checkpoint는 class 체계가 현재 DocStructBench adapter와 달라 파일만 교체하는 방식으로 사용할 수 없습니다.
+
 Google Vision은 `google-cloud-vision` 인증과 네트워크가 필요합니다. 자격증명을 source volume에 복사하지 말고 Docker secret 또는 읽기 전용 외부 mount로 전달하세요.
 
 고정 upstream lock은 `paddlepaddle>=3.3,<4` runtime에 Linux aarch64 wheel이 없어 ARM64에서 이를 의도적으로 제외합니다. ARM64 `advanced`에는 Paddle wrapper만 존재하므로 selector와 benchmark는 Paddle 실행을 지원 불가로 기록합니다. 구버전 runtime을 강제하면 NumPy 및 wrapper 호환성이 깨질 수 있어 자동 fallback하지 않습니다.
@@ -79,7 +111,7 @@ docker compose exec unstructured-dev \
   --min-ocr-character-accuracy 0.80
 ```
 
-현재 프로필에서 지원하는 로컬 OCR agent와 모든 layout 모델을 비교합니다. `advanced`에서는 EasyOCR와 PaddleOCR도 포함합니다.
+현재 프로필에서 지원하는 로컬 OCR agent와 모든 layout 모델을 비교합니다. `advanced`에서는 EasyOCR와 PaddleOCR도 포함하지만 DocLayout-YOLO는 AGPL opt-in 이미지에서만 포함합니다.
 
 ```bash
 docker compose exec unstructured-dev \
@@ -101,7 +133,7 @@ docker compose exec unstructured-dev \
   --runs 3
 ```
 
-최초 실행은 Hugging Face, EasyOCR와 Paddle model weight를 다운로드하므로 충분한 디스크와 네트워크가 필요합니다. 다운로드를 허용하지 않으면 EasyOCR/Paddle은 실행 전에 실패로 기록됩니다. Hugging Face와 EasyOCR weight는 `unstructured-model-cache` named volume에 보존되어 컨테이너를 다시 만들어도 재사용됩니다. 결과는 기본적으로 source tree를 오염시키지 않는 `/tmp/unstructured-model-quality/report.json`과 `report.md`에 기록됩니다.
+최초 실행은 Hugging Face layout model, EasyOCR와 Paddle model weight를 다운로드하므로 충분한 디스크와 네트워크가 필요합니다. AGPL opt-in 이미지에서는 DocLayout-YOLO weight도 다운로드합니다. 다운로드를 허용하지 않으면 uncached layout model과 EasyOCR/Paddle은 실패로 기록됩니다. Hugging Face와 EasyOCR weight는 `unstructured-model-cache` named volume에 보존되어 컨테이너를 다시 만들어도 재사용됩니다. 결과는 기본적으로 source tree를 오염시키지 않는 `/tmp/unstructured-model-quality/report.json`과 `report.md`에 기록됩니다.
 
 ```bash
 docker compose cp \
@@ -127,7 +159,7 @@ docker compose exec unstructured-dev \
 
 Layout fixture는 표, 제목, 본문, section header, caption과 footer를 포함하며 동일한 manifest에서 매번 생성됩니다. 이 점수는 회귀와 상대 비교에 적합하지만 실제 문서 모음의 COCO mAP가 아닙니다. 운영 문서에 대한 최종 선택은 개인정보를 제거한 대표 샘플과 별도 정답 annotation으로 다시 평가하세요.
 
-Linux ARM64에서 실제 측정한 Tesseract와 6개 layout 모델 결과 및 EasyOCR CPU 장시간 실행 제한은 [ARM64 품질 reference](../benchmarks/model-quality/reference-linux-arm64.md)를 참고하세요.
+Linux ARM64에서 실제 측정한 Tesseract와 7개 layout 모델 결과 및 EasyOCR CPU 장시간 실행 제한은 [ARM64 품질 reference](../benchmarks/model-quality/reference-linux-arm64.md)를 참고하세요.
 
 ## 자동 테스트 범위
 
@@ -135,6 +167,7 @@ CI 단위 테스트는 다운로드 없이 다음을 검사합니다.
 
 - 프로필별 `auto` 해석과 잘못된 조합 거부
 - wrapper가 OCR-only 환경변수, hi-res OCR agent와 layout model을 함께 전달하는지 확인
+- DocLayout-YOLO의 `advanced`/AGPL opt-in 제한과 custom registry 호출
 - Unicode 정규화, Levenshtein CER/WER, IoU 및 class-aware F1 계산
 - benchmark manifest JSON과 CLI model registry
 

@@ -23,6 +23,26 @@ fi
 cd "${source_dir}"
 architecture="$(uname -m)"
 easyocr_version="${EASYOCR_VERSION:-1.7.2}"
+doclayout_yolo_version="${DOCLAYOUT_YOLO_VERSION:-0.0.4}"
+enable_agpl_models="${UNSTRUCTURED_ENABLE_AGPL_MODELS:-false}"
+
+case "${enable_agpl_models,,}" in
+  1 | true | yes | on)
+    agpl_models_enabled=true
+    ;;
+  0 | false | no | off | "")
+    agpl_models_enabled=false
+    ;;
+  *)
+    echo "UNSTRUCTURED_ENABLE_AGPL_MODELS must be true or false." >&2
+    exit 2
+    ;;
+esac
+
+if [[ "${agpl_models_enabled}" == "true" && "${profile}" != "advanced" ]]; then
+  echo "AGPL model extensions require the advanced profile." >&2
+  exit 2
+fi
 
 case "${profile}" in
   slim)
@@ -59,9 +79,13 @@ install_profile_extensions() {
   if [[ "${profile}" == "advanced" ]]; then
     # EasyOCR is not part of the pinned upstream project. Keep this container
     # extension exact and install it only after the selected Torch backend.
+    extension_packages=("easyocr==${easyocr_version}")
+    if [[ "${agpl_models_enabled}" == "true" ]]; then
+      extension_packages+=("doclayout-yolo==${doclayout_yolo_version}")
+    fi
     env -u UV_NO_SYNC uv pip install \
       --python "${UV_PROJECT_ENVIRONMENT:-/opt/venv}/bin/python" \
-      "easyocr==${easyocr_version}"
+      "${extension_packages[@]}"
   fi
 }
 

@@ -140,33 +140,45 @@ RUN cp /etc/issue /tmp/libreoffice-init.txt && \
     rm /tmp/libreoffice-init.txt /tmp/libreoffice-init.pdf
 
 FROM system-slim AS cpu-slim
+ARG UNSTRUCTURED_ENABLE_AGPL_MODELS=false
 ENV UNSTRUCTURED_ACCELERATOR=cpu \
-    UNSTRUCTURED_PROFILE=slim
+    UNSTRUCTURED_PROFILE=slim \
+    UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS}
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cpu slim && unstructured-smoke-test cpu slim
 CMD ["sleep", "infinity"]
 
 FROM system-basic AS cpu-basic
+ARG UNSTRUCTURED_ENABLE_AGPL_MODELS=false
 ENV UNSTRUCTURED_ACCELERATOR=cpu \
-    UNSTRUCTURED_PROFILE=basic
+    UNSTRUCTURED_PROFILE=basic \
+    UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS}
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cpu basic && unstructured-smoke-test cpu basic
 CMD ["sleep", "infinity"]
 
 FROM system-advanced AS cpu-advanced
+ARG DOCLAYOUT_YOLO_VERSION=0.0.4
+ARG UNSTRUCTURED_ENABLE_AGPL_MODELS=false
 ENV UNSTRUCTURED_ACCELERATOR=cpu \
-    UNSTRUCTURED_PROFILE=advanced
+    UNSTRUCTURED_PROFILE=advanced \
+    DOCLAYOUT_YOLO_VERSION=${DOCLAYOUT_YOLO_VERSION} \
+    UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS}
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cpu advanced && unstructured-smoke-test cpu advanced
 CMD ["sleep", "infinity"]
 
 FROM system-slim AS cuda-slim
+ARG UNSTRUCTURED_ENABLE_AGPL_MODELS=false
+ENV UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS}
 RUN echo "The slim profile supports the CPU backend only." >&2; exit 2
 
 FROM system-basic AS cuda-basic
 ARG TARGETARCH
+ARG UNSTRUCTURED_ENABLE_AGPL_MODELS=false
 ENV UNSTRUCTURED_ACCELERATOR=cuda \
     UNSTRUCTURED_PROFILE=basic \
+    UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS} \
     EXPECTED_CUDA_VERSION=12.8
 RUN if [ "${TARGETARCH}" != "amd64" ]; then \
         echo "CUDA 12.8 image supports linux/amd64 only; received ${TARGETARCH}." >&2; \
@@ -178,8 +190,12 @@ CMD ["sleep", "infinity"]
 
 FROM system-advanced AS cuda-advanced
 ARG TARGETARCH
+ARG DOCLAYOUT_YOLO_VERSION=0.0.4
+ARG UNSTRUCTURED_ENABLE_AGPL_MODELS=false
 ENV UNSTRUCTURED_ACCELERATOR=cuda \
     UNSTRUCTURED_PROFILE=advanced \
+    DOCLAYOUT_YOLO_VERSION=${DOCLAYOUT_YOLO_VERSION} \
+    UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS} \
     EXPECTED_CUDA_VERSION=12.8
 RUN if [ "${TARGETARCH}" != "amd64" ]; then \
         echo "CUDA 12.8 image supports linux/amd64 only; received ${TARGETARCH}." >&2; \

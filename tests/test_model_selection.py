@@ -4,7 +4,7 @@ import os
 import sys
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from unstructured_dev.model_selection import (
     OCR_MODELS,
@@ -49,6 +49,46 @@ class ModelSelectionTests(unittest.TestCase):
             select_models(
                 profile="advanced", ocr_model="tesseract", layout_model="made-up"
             )
+
+    def test_doclayout_yolo_requires_advanced(self) -> None:
+        with self.assertRaisesRegex(ValueError, "advanced"):
+            select_models(
+                profile="basic",
+                ocr_model="tesseract",
+                layout_model="doclayout_yolo",
+            )
+
+    def test_doclayout_yolo_requires_explicit_agpl_opt_in(self) -> None:
+        with self.assertRaisesRegex(ValueError, "disabled by default"):
+            select_models(
+                profile="advanced",
+                ocr_model="tesseract",
+                layout_model="doclayout_yolo",
+                environment={},
+            )
+
+    def test_configure_registers_custom_layout_model(self) -> None:
+        selection = select_models(
+            profile="advanced",
+            ocr_model="tesseract",
+            layout_model="doclayout_yolo",
+            environment={"UNSTRUCTURED_ENABLE_AGPL_MODELS": "true"},
+        )
+        registrar = Mock()
+        module = types.SimpleNamespace(register_doclayout_yolo=registrar)
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch(
+                "unstructured_dev.model_selection.importlib.import_module",
+                return_value=module,
+            ),
+        ):
+            configure_upstream_environment(selection)
+            self.assertEqual(
+                os.environ["UNSTRUCTURED_DEFAULT_MODEL_NAME"], "doclayout_yolo"
+            )
+
+        registrar.assert_called_once_with()
 
     def test_configure_maps_friendly_values_to_upstream(self) -> None:
         selection = select_models(

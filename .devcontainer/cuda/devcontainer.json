@@ -1,0 +1,23 @@
+{
+  "name": "Unstructured CUDA 12.8",
+  "dockerComposeFile": [
+    "../../docker-compose.yml",
+    "../../docker-compose.cuda.yml"
+  ],
+  "service": "unstructured-dev",
+  "workspaceFolder": "/workspace/unstructured",
+  "remoteUser": "notebook-user",
+  "shutdownAction": "stopCompose",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.terminal.activateEnvironment": true
+      },
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance"
+      ]
+    }
+  }
+}

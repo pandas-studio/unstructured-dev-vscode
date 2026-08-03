@@ -1,0 +1,9 @@
+.git
+.github
+.DS_Store
+.env
+.venv
+.vscode
+**/__pycache__
+**/*.py[cod]
+*.log

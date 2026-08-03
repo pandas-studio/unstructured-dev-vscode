@@ -1,16 +1,28 @@
+name: unstructured-dev
+
 services:
   unstructured-dev:
+    image: unstructured-dev:cpu
     build:
-      context: ..
-      dockerfile: unstructured-dev-vscode/Dockerfile
+      context: .
+      dockerfile: Dockerfile
+      target: cpu
+      args:
+        UNSTRUCTURED_REF: "${UNSTRUCTURED_REF:-0.25.0}"
+        UNSTRUCTURED_SHA: "${UNSTRUCTURED_SHA-c38745b32f5302a38f61245214d77fafff59368f}"
+    init: true
+    working_dir: /workspace/unstructured
     volumes:
-      - ../:/workspace
+      - unstructured-source:/workspace/unstructured
     ports:
-      - "8000:8000"
-    command: /bin/bash
+      - "${UNSTRUCTURED_PORT:-8000}:8000"
+    command: ["sleep", "infinity"]
     tty: true
     stdin_open: true
     # Memory limits to prevent OOM on hosts with limited RAM
-    mem_limit: ${MEM_LIMIT:-4g}
-    memswap_limit: ${MEMSWAP_LIMIT:-6g}
-    cpus: ${CPUS:-2}
+    mem_limit: "${MEM_LIMIT:-4g}"
+    memswap_limit: "${MEMSWAP_LIMIT:-6g}"
+    cpus: "${CPUS:-2}"
+
+volumes:
+  unstructured-source:

@@ -1,0 +1,22 @@
+{
+  "name": "Unstructured CPU",
+  "dockerComposeFile": [
+    "../../docker-compose.yml"
+  ],
+  "service": "unstructured-dev",
+  "workspaceFolder": "/workspace/unstructured",
+  "remoteUser": "notebook-user",
+  "shutdownAction": "stopCompose",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "/opt/venv/bin/python",
+        "python.terminal.activateEnvironment": true
+      },
+      "extensions": [
+        "ms-python.python",
+        "ms-python.vscode-pylance"
+      ]
+    }
+  }
+}

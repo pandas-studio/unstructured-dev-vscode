@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+backend="${1:-}"
+source_dir="${UNSTRUCTURED_SOURCE_DIR:-/workspace/unstructured}"
+
+if [[ "${backend}" != "cpu" && "${backend}" != "cuda" ]]; then
+  echo "Usage: unstructured-sync <cpu|cuda>" >&2
+  exit 2
+fi
+
+if [[ ! -f "${source_dir}/pyproject.toml" || ! -f "${source_dir}/uv.lock" ]]; then
+  echo "Unstructured source is missing from ${source_dir}." >&2
+  exit 1
+fi
+
+cd "${source_dir}"
+architecture="$(uname -m)"
+
+sync_official_lock() {
+  env -u UV_NO_SYNC uv sync --locked --all-extras --all-groups
+}
+
+if [[ "${backend}" == "cuda" ]]; then
+  if [[ "${architecture}" != "x86_64" ]]; then
+    echo "CUDA 12.8 dependencies support x86_64 only; received ${architecture}." >&2
+    exit 1
+  fi
+  sync_official_lock
+  exit 0
+fi
+
+if [[ "${architecture}" == "aarch64" || "${architecture}" == "arm64" ]]; then
+  # The upstream Linux ARM64 lock resolves PyTorch's native CPU wheels and has
+  # no NVIDIA runtime dependencies.
+  sync_official_lock
+  exit 0
+fi
+
+if [[ "${architecture}" != "x86_64" ]]; then
+  echo "CPU dependencies support x86_64 and aarch64; received ${architecture}." >&2
+  exit 1
+fi
+
+readarray -t lock_details < <(
+  python3.12 - <<'PY'
+import tomllib
+
+with open("uv.lock", "rb") as lock_file:
+    lock = tomllib.load(lock_file)
+
+for package_name in ("torch", "torchvision"):
+    versions = sorted(
+        {package["version"] for package in lock["package"] if package["name"] == package_name}
+    )
+    if len(versions) != 1:
+        raise SystemExit(f"Expected one locked {package_name} version, found {versions}")
+    print(versions[0].split("+", 1)[0])
+
+for package in lock["package"]:
+    name = package["name"]
+    if name.startswith("nvidia-") or name == "triton" or "cuda" in name:
+        print(f"skip:{name}")
+PY
+)
+
+torch_version="${lock_details[0]}"
+torchvision_version="${lock_details[1]}"
+# openai-whisper declares triton as a mandatory dependency on Linux x86_64.
+# Omitting both packages is required for a genuinely CPU-only environment.
+skip_packages=(torch torchvision openai-whisper)
+for detail in "${lock_details[@]:2}"; do
+  skip_packages+=("${detail#skip:}")
+done
+
+sync_arguments=(--locked --all-extras --all-groups)
+for package in "${skip_packages[@]}"; do
+  sync_arguments+=(--no-install-package "${package}")
+done
+
+# Install every selected upstream dependency except the CUDA-backed PyTorch
+# distributions and openai-whisper, then add the exact CPU wheels. This leaves
+# pyproject.toml and uv.lock untouched while avoiding NVIDIA/CUDA/Triton.
+env -u UV_NO_SYNC uv sync "${sync_arguments[@]}"
+env -u UV_NO_SYNC uv pip install \
+  --python "${UV_PROJECT_ENVIRONMENT:-/opt/venv}/bin/python" \
+  --index "pytorch-cpu=https://download.pytorch.org/whl/cpu" \
+  "torch==${torch_version}+cpu" \
+  "torchvision==${torchvision_version}+cpu"

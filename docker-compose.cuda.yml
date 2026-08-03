@@ -1,0 +1,10 @@
+services:
+  unstructured-dev:
+    image: unstructured-dev:cuda12.8
+    platform: linux/amd64
+    build:
+      target: cuda
+    gpus: all
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility

@@ -21,6 +21,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Validate license metadata
+        run: |
+          test -s LICENSE
+          test -s THIRD_PARTY_NOTICES.md
+          grep -Fq "Apache License" LICENSE
+          grep -Fq "[Apache License 2.0](LICENSE)" README.md
+          grep -Fq "COPY LICENSE THIRD_PARTY_NOTICES.md" Dockerfile
       - name: Test model selection and quality metrics
         run: PYTHONPATH=python python3 -m unittest discover -s tests -v
       - name: Validate installation-profile configurations
@@ -55,6 +62,19 @@ jobs:
           tags: unstructured-dev:cpu
           cache-from: type=gha,scope=cpu-${{ matrix.profile }}-amd64
           cache-to: type=gha,mode=min,scope=cpu-${{ matrix.profile }}-amd64
+      - name: Verify license notices in image
+        run: |
+          docker run --rm --entrypoint sh unstructured-dev:cpu -c \
+            'test -s /usr/share/doc/unstructured-dev/LICENSE && \
+             test -s /usr/share/doc/unstructured-dev/THIRD_PARTY_NOTICES.md'
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0.24.0
+        with:
+          image: unstructured-dev:cpu
+          format: spdx-json
+          output-file: sbom-cpu-${{ matrix.profile }}-linux-amd64.spdx.json
+          artifact-name: sbom-cpu-${{ matrix.profile }}-linux-amd64
+          upload-artifact: true
       - name: Start and smoke test
         env:
           UNSTRUCTURED_PROFILE: ${{ matrix.profile }}

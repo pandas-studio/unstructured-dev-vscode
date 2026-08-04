@@ -63,7 +63,7 @@ UNSTRUCTURED_PROFILE=advanced
 UNSTRUCTURED_OCR_MODEL=easyocr
 ```
 
-DocLayout-YOLO는 `advanced` 기본 이미지에서도 제외됩니다. AGPL 의무를 검토한 뒤 다음처럼 명시적으로 opt-in하여 다시 빌드해야 합니다.
+DocLayout-YOLO는 `advanced` 기본 이미지에서도 제외됩니다. AGPL-3.0 추론 코드와 별도 체크포인트 조건을 검토한 뒤 다음처럼 명시적으로 opt-in하여 다시 빌드해야 합니다.
 
 ```bash
 UNSTRUCTURED_PROFILE=advanced \
@@ -84,7 +84,7 @@ elements = partition_pdf(
 )
 ```
 
-[`doclayout-yolo==0.0.4`](https://pypi.org/project/doclayout-yolo/) 코드와 wheel의 LICENSE는 AGPL v3입니다. 고정한 [DocStructBench checkpoint revision `8c3299a`](https://huggingface.co/juliozhao/DocLayout-YOLO-DocStructBench/tree/8c3299a30b8ff29a1503c4431b035b93220f7b11)는 모델 카드 메타데이터에 Apache-2.0으로 표시되지만 별도 LICENSE 파일은 없습니다. 체크포인트 표기는 추론 코드의 AGPL 의무를 제거하지 않습니다. 외부 이미지 배포나 네트워크 서비스 적용 전 조직의 라이선스 정책과 Corresponding Source 제공 범위를 확인하세요.
+[`doclayout-yolo==0.0.4`](https://pypi.org/project/doclayout-yolo/) 추론 코드와 wheel의 LICENSE는 AGPL v3입니다. 고정한 [DocStructBench checkpoint revision `8c3299a`](https://huggingface.co/juliozhao/DocLayout-YOLO-DocStructBench/tree/8c3299a30b8ff29a1503c4431b035b93220f7b11)는 모델 카드 메타데이터에 Apache-2.0으로 표시되지만 별도 LICENSE 파일은 없습니다. 체크포인트 표기는 추론 코드의 AGPL 의무를 제거하지 않습니다. opt-in 스위치는 기술적 안전장치이며 라이선스 준수를 자동으로 보장하지 않습니다. 외부 이미지 배포나 네트워크 서비스 적용 전 조직의 라이선스 정책과 Corresponding Source 제공 범위를 확인하세요. 전체 구성요소 고지는 [제3자 라이선스 고지](../THIRD_PARTY_NOTICES.md)를 참고하세요.
 
 ## CUDA와 고해상도 모델
 

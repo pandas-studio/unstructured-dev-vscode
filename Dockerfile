@@ -4,8 +4,10 @@ ARG UBUNTU_VERSION=24.04
 ARG UV_VERSION=0.12.1
 
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
-FROM ubuntu:${UBUNTU_VERSION} AS common
+FROM scratch AS repository-licenses
+COPY LICENSE THIRD_PARTY_NOTICES.md /
 
+FROM ubuntu:${UBUNTU_VERSION} AS common
 ARG TARGETARCH
 ARG NB_UID=1000
 ARG NB_GID=1000
@@ -146,6 +148,10 @@ ENV UNSTRUCTURED_ACCELERATOR=cpu \
     UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS}
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cpu slim && unstructured-smoke-test cpu slim
+COPY --from=repository-licenses /LICENSE /THIRD_PARTY_NOTICES.md /usr/share/doc/unstructured-dev/
+LABEL org.opencontainers.image.title="Unstructured development environment" \
+    org.opencontainers.image.source="https://github.com/pandas-studio/unstructured-dev-vscode" \
+    org.opencontainers.image.licenses="Apache-2.0"
 CMD ["sleep", "infinity"]
 
 FROM system-basic AS cpu-basic
@@ -155,6 +161,10 @@ ENV UNSTRUCTURED_ACCELERATOR=cpu \
     UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS}
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cpu basic && unstructured-smoke-test cpu basic
+COPY --from=repository-licenses /LICENSE /THIRD_PARTY_NOTICES.md /usr/share/doc/unstructured-dev/
+LABEL org.opencontainers.image.title="Unstructured development environment" \
+    org.opencontainers.image.source="https://github.com/pandas-studio/unstructured-dev-vscode" \
+    org.opencontainers.image.licenses="Apache-2.0"
 CMD ["sleep", "infinity"]
 
 FROM system-advanced AS cpu-advanced
@@ -166,6 +176,10 @@ ENV UNSTRUCTURED_ACCELERATOR=cpu \
     UNSTRUCTURED_ENABLE_AGPL_MODELS=${UNSTRUCTURED_ENABLE_AGPL_MODELS}
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cpu advanced && unstructured-smoke-test cpu advanced
+COPY --from=repository-licenses /LICENSE /THIRD_PARTY_NOTICES.md /usr/share/doc/unstructured-dev/
+LABEL org.opencontainers.image.title="Unstructured development environment" \
+    org.opencontainers.image.source="https://github.com/pandas-studio/unstructured-dev-vscode" \
+    org.opencontainers.image.licenses="Apache-2.0"
 CMD ["sleep", "infinity"]
 
 FROM system-slim AS cuda-slim
@@ -186,6 +200,10 @@ RUN if [ "${TARGETARCH}" != "amd64" ]; then \
     fi
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cuda basic && unstructured-smoke-test cuda basic
+COPY --from=repository-licenses /LICENSE /THIRD_PARTY_NOTICES.md /usr/share/doc/unstructured-dev/
+LABEL org.opencontainers.image.title="Unstructured development environment" \
+    org.opencontainers.image.source="https://github.com/pandas-studio/unstructured-dev-vscode" \
+    org.opencontainers.image.licenses="Apache-2.0"
 CMD ["sleep", "infinity"]
 
 FROM system-advanced AS cuda-advanced
@@ -203,6 +221,10 @@ RUN if [ "${TARGETARCH}" != "amd64" ]; then \
     fi
 RUN --mount=type=cache,target=/home/notebook-user/.cache/uv,uid=1000,gid=1000 \
     unstructured-sync cuda advanced && unstructured-smoke-test cuda advanced
+COPY --from=repository-licenses /LICENSE /THIRD_PARTY_NOTICES.md /usr/share/doc/unstructured-dev/
+LABEL org.opencontainers.image.title="Unstructured development environment" \
+    org.opencontainers.image.source="https://github.com/pandas-studio/unstructured-dev-vscode" \
+    org.opencontainers.image.licenses="Apache-2.0"
 CMD ["sleep", "infinity"]
 
 # Preserve the original public build-target names for existing automation.

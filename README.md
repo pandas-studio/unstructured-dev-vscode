@@ -317,4 +317,4 @@ $env:UNSTRUCTURED_PROFILE = "basic"
 docker compose up -d --build
 ```
 
-VS Code Dev Containers로 빌드했다면 명령 팔레트에서 **Dev Containers: Rebuild Container**를 실행합니다. 저장소의 [`.gitattributes`](.gitattributes)가 `*.sh text eol=lf`를 강제하므로 새 checkout에서는 같은 문제의 재발을 방지합니다.
+VS Code Dev Containers로 빌드했다면 명령 팔레트에서 **Dev Containers: Rebuild Container**를 실행합니다. 저장소의 [`.gitattributes`](.gitattributes)가 `*.sh`와 `scripts/model_quality_benchmark.py`를 `eol=lf`로 강제하므로 새 checkout에서는 `core.autocrlf=true`여도 Linux 컨테이너에서 직접 실행되는 파일의 LF 줄바꿈이 유지됩니다.

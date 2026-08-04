@@ -284,3 +284,37 @@ docker system df
 - 변경한 Dockerfile이 반영되지 않음: `docker compose build --no-cache` 후 다시 실행합니다. 소스 자체를 초기화해야 하는 경우에만 백업 후 `down -v`를 사용합니다.
 - 포트 8000 충돌: `UNSTRUCTURED_PORT=18000 docker compose up -d`처럼 호스트 포트를 변경합니다.
 - 잘못된 프로필 또는 `cuda-slim` 오류: `UNSTRUCTURED_PROFILE`을 `slim`, `basic`, `advanced` 중 하나로 설정합니다. CUDA는 `basic`과 `advanced`만 지원합니다.
+
+### Windows에서 shell script CRLF 오류
+
+Windows에서 `scripts/install-environment.sh`와 `scripts/smoke-test.sh`가 CRLF로 checkout되면 Docker 빌드 중 `bash\r` 또는 `$'\r'` 관련 오류가 발생할 수 있습니다. 기존 checkout에서는 PowerShell로 다음을 실행하여 Git 설정과 두 파일의 줄바꿈을 복구합니다.
+
+```powershell
+git config core.autocrlf false
+
+git -c core.autocrlf=false checkout-index --force -- `
+  scripts/install-environment.sh `
+  scripts/smoke-test.sh
+```
+
+줄바꿈 상태를 확인합니다.
+
+```powershell
+git ls-files --eol -- "scripts/*.sh"
+```
+
+두 파일이 모두 `w/lf`로 표시되어야 합니다.
+
+```text
+i/lf    w/lf    scripts/install-environment.sh
+i/lf    w/lf    scripts/smoke-test.sh
+```
+
+이제 `basic` 이미지를 다시 빌드합니다.
+
+```powershell
+$env:UNSTRUCTURED_PROFILE = "basic"
+docker compose up -d --build
+```
+
+VS Code Dev Containers로 빌드했다면 명령 팔레트에서 **Dev Containers: Rebuild Container**를 실행합니다. 저장소의 [`.gitattributes`](.gitattributes)가 `*.sh text eol=lf`를 강제하므로 새 checkout에서는 같은 문제의 재발을 방지합니다.
